@@ -1,6 +1,6 @@
 # ClickUp Tasks for Orca: architecture
 
-Orca 1.4.266, host API 1.10, `engines.orca >=1.4.259`.
+Orca 1.4.307, host API 1.10, `engines.orca >=1.4.274` (custom panel icon).
 
 ## 1. Goal and scope
 

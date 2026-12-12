@@ -19,4 +19,4 @@ ClickUp in Orca's sidebar: see and edit your tasks, and start one in a worktree 
 **Repo topics:** `orca-plugin`, `orca`, `clickup`, `clickup-api`, `clickup-integration`, `task-management`, `project-management`, `productivity`, `developer-tools`
 
 **Repository:** https://github.com/gthjnk/orca-clickup-tasks
-**Requires:** Orca >=1.4.259 · **License:** MIT
+**Requires:** Orca >=1.4.274 · **License:** MIT

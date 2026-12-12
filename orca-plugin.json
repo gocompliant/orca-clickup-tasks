@@ -17,7 +17,7 @@
   },
   "license": "MIT",
   "engines": {
-    "orca": ">=1.4.259"
+    "orca": ">=1.4.274"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -27,7 +27,11 @@
       {
         "id": "clickup-tasks",
         "title": "ClickUp Tasks",
-        "icon": "calendar",
+        "icon": {
+          "path": "M5.5 11.5 L12 5.5 L18.5 11.5 M4.5 15.5 Q12 22.5 19.5 15.5",
+          "viewBox": "0 0 24 24",
+          "mode": "stroke"
+        },
         "entry": "src/panel.tsx",
         "ui": "components"
       }

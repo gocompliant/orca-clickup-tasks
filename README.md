@@ -39,7 +39,7 @@ The plugin runs code, so the first install exits with `approval_required` and pr
 
 Update with `orca plugin update --all` and remove with `orca plugin uninstall <plugin-key>`.
 
-Requires Orca `>=1.4.259`.
+Requires Orca `>=1.4.274`.
 
 ## Connect
 
