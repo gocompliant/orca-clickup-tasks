@@ -159,7 +159,7 @@ the project already has, saves the link without an id, calls `workspace.create` 
 the agent failed after the worktree existed (linked, with a warning); not found drops the link.
 Then it remembers the project and base branch for the List and, with `statusOnStart`, moves the
 task. A double press is refused while a start for that task runs. With the `launchVia: 'cli'` setting
-(temporary), a start with an agent in a local project runs `orca worktree create` through
+(the default for now, temporary), a start with an agent in a local project runs `orca worktree create` through
 `worker/orca-cli.ts` instead, so Orca starts the agent as a chat when that is the person's choice;
 the CLI answers no plugin id, so the worker finds the worktree by name. Links survive disconnect and
 `cache.clear`: they describe Orca worktrees, not ClickUp data.

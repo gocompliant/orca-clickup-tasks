@@ -156,14 +156,14 @@
         "key": "launchVia",
         "title": "Start the agent through",
         "type": "string",
-        "default": "api",
+        "default": "cli",
         "enum": [
-          "api",
-          "cli"
+          "cli",
+          "api"
         ],
         "enumLabels": [
-          "Plugin API (agent in a terminal)",
-          "Orca CLI (follows your Chat or terminal setting)"
+          "Orca CLI (follows your Chat or terminal setting)",
+          "Plugin API (agent in a terminal)"
         ],
         "description": "Orca's plugin API can start an agent only in a terminal. The Orca CLI follows your Chat or terminal choice for the agent. Temporary until the plugin API can start a chat. Local projects only; other hosts use the plugin API."
       },

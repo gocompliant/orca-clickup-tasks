@@ -24,6 +24,8 @@ async function world() {
   const orca = new FakeWorkspaces()
   const cli = new FakeCli(orca)
   const settings = new FakeSettings()
+  // Most tests cover the plugin API route; the 'cli' block below sets the default route itself.
+  settings.values = { launchVia: 'api' }
   const store = new WorktreeStore(kv)
   const worktree = new WorktreeService({ tasks, orca, cli, settings, store, osUser: () => 'jmattes', clock: clock.now })
   return { kv, tracker, orca, cli, settings, store, worktree }
@@ -66,7 +68,7 @@ describe('WorktreeService.prepare', () => {
   test('templates, slug and user come from the settings', async () => {
     const w = await world()
     w.tracker.detail = { ...w.tracker.detail, customId: 'PR-2811', name: 'Änderungen am Workflow' }
-    w.settings.values = { worktreeNameTemplate: '{user}_{customId}_{title}', userName: 'Jorg', slugSeparator: '-', slugUmlauts: 'strip', defaultAgent: 'codex' }
+    w.settings.values = { launchVia: 'api', worktreeNameTemplate: '{user}_{customId}_{title}', userName: 'Jorg', slugSeparator: '-', slugUmlauts: 'strip', defaultAgent: 'codex' }
     const draft = await w.worktree.prepare('86c1x2a')
     assert.equal(draft.name, 'Jorg_PR-2811_Anderungen-am-Workflow')
     assert.equal(draft.agent, 'codex')
@@ -205,9 +207,9 @@ describe('WorktreeService links', () => {
 })
 
 describe('WorktreeService with launchVia "cli"', () => {
-  test('creates through the CLI and links the worktree it finds by name', async () => {
+  test('by default, creates through the CLI and links the worktree it finds by name', async () => {
     const w = await world()
-    w.settings.values = { launchVia: 'cli', orcaCliPath: '/opt/orca' }
+    w.settings.values = { orcaCliPath: '/opt/orca' }
     const result = await w.worktree.start(request({ baseBranch: 'main' }))
     assert.equal(w.orca.creates.length, 0)
     assert.deepEqual(w.cli.creates, [{ projectId: 'p1', name: NAME, baseBranch: 'main', agent: 'claude', prompt: 'Do it', cliPath: '/opt/orca' }])

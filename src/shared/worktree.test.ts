@@ -179,6 +179,8 @@ describe('settings', () => {
     assert.deepEqual(s.slug, DEFAULT_SETTINGS.slug)
     assert.equal(s.defaultAgent, 'claude')
     assert.equal(s.worktreeNameTemplate, DEFAULT_SETTINGS.worktreeNameTemplate)
+    assert.equal(s.launchVia, 'cli')
+    assert.equal(parseSettings({ launchVia: 'api' }).launchVia, 'api')
   })
 
   test('valid values are kept', () => {
