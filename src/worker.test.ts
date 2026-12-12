@@ -2,7 +2,7 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
 
-const CAPABILITIES = ['secrets:own', 'storage:own']
+const CAPABILITIES = ['secrets:own', 'storage:own', 'settings:own', 'workspace:read', 'workspace:create', 'workspace:write', 'agent:launch']
 
 test('answers Result envelopes: disconnected state and a typed error', async () => {
   const host = mockHost({ capabilities: CAPABILITIES, results: { 'secrets.protection': { status: 'os-keyring' } } })
@@ -58,5 +58,40 @@ test('cache.clear answers ok without a connection', async () => {
   const cleared = await worker.request('cache.clear')
   assert.deepEqual(cleared, { ok: true, value: { ok: true } })
   assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+const LINK = { taskId: 't1', projectId: 'p1', hostId: 'local', workspaceId: 'ws1', name: 'PR-1-fix', createdAt: 1 }
+const WORKSPACES = {
+  workspaces: [{ id: 'ws1', kind: 'worktree', name: 'PR-1-fix', projectId: 'p1', path: '/w/PR-1-fix', branch: 'jm/PR-1-fix', hostId: 'local' }],
+  truncated: false
+}
+
+test('worktree.link and worktree.open reach Orca through the adapters without refusals', async () => {
+  const host = mockHost({
+    capabilities: CAPABILITIES,
+    storage: { 'worktree.link.t1': LINK },
+    results: { 'workspace.list': WORKSPACES, 'workspace.open': { opened: true } }
+  })
+  const worker = await mountWorker(main, { host })
+  assert.deepEqual(await worker.request('worktree.link', { taskId: 't1' }), { ok: true, value: { link: LINK, exists: true } })
+  assert.deepEqual(await worker.request('worktree.link', { taskId: 't2' }), { ok: true, value: { link: null, exists: false } })
+  const opened = await worker.request('worktree.open', { taskId: 't1' })
+  assert.equal(opened.ok, true)
+  assert.deepEqual(host.callsOf('workspace.open'), [{ workspaceId: 'ws1' }])
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+test('worktree.start refuses a bad form before reading the task', async () => {
+  const host = mockHost({ capabilities: CAPABILITIES })
+  const worker = await mountWorker(main, { host })
+  const good = { taskId: 't1', projectKey: 'local|p1', baseBranch: '', agent: 'claude', name: 'PR-1-fix', prompt: 'x' }
+  const code = (r: unknown) => (r as { ok: boolean; error?: { code: string; message: string } }).error
+  for (const bad of [{ name: 'has space' }, { name: '' }, { agent: 'vim' }, { baseBranch: 'a..b' }, { projectKey: '' }, { prompt: 'x'.repeat(16_001) }]) {
+    const answer = code(await worker.request('worktree.start', { ...good, ...bad }))
+    assert.equal(answer?.code, 'invalid_input', JSON.stringify(bad))
+  }
+  assert.equal(host.callsOf('workspace.create').length, 0)
   await worker.deactivate()
 })

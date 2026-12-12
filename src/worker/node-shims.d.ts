@@ -8,4 +8,8 @@ declare module 'node:child_process' {
   export function spawn(command: string, args: readonly string[], options: { stdio: readonly string[] }): ChildProcess
 }
 
+declare module 'node:os' {
+  export function userInfo(): { username: string }
+}
+
 declare const process: { platform: string }

@@ -1,5 +1,5 @@
-// Task detail composer: header, properties, description, checklists, subtasks, attachments,
-// comments.
+// Task detail composer: header, Start in worktree, properties, description, checklists, subtasks,
+// attachments, comments.
 import { Button, Callout, IconButton, Link, Row, Skeleton, Stack, read } from 'orca'
 import * as api from '../api'
 import * as s from '../state'
@@ -10,6 +10,7 @@ import { Properties } from './detail/Properties'
 import { Checklists } from './detail/Checklists'
 import { Subtasks } from './detail/Subtasks'
 import { Attachments } from './detail/Attachments'
+import { Worktree } from './detail/Worktree'
 import type { TaskDetail } from '../../shared/model'
 
 function Body({ task, detail }: { task: TaskDetail; detail: s.DetailState }) {
@@ -75,6 +76,7 @@ export function TaskDetailView() {
       ) : task ? (
         <>
           <Header task={task} />
+          <Worktree task={task} />
           <Body task={task} detail={detail!} />
         </>
       ) : (

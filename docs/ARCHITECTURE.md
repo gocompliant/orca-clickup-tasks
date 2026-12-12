@@ -6,7 +6,9 @@ Orca 1.4.266, host API 1.10, `engines.orca >=1.4.259`.
 
 A sidebar panel in Orca that lists the ClickUp tasks assigned to me, and lets me browse any List
 of the Workspace (Space › Folder › List). The detail view shows the whole task and edits it in
-place: properties, description, checklists, subtasks, attachments and comments.
+place: properties, description, checklists, subtasks, attachments and comments. From the detail
+view, **Start in worktree** creates an Orca worktree for the task and starts a coding agent in it
+with the task as the prompt.
 
 Not in v0.1: OAuth (ClickUp has no PKCE, so it needs a token-exchange server), creating top-level
 tasks, time tracking, a status bar counter, multiple accounts, and appearing on Orca's Tasks page.
@@ -21,6 +23,9 @@ design gets there later.
 | ClickUp without a token returns **400** `ECODE: OAUTH_017` (not 401) | Same probe. Auth errors are classified by `ECODE`, not status |
 | Handler answers are capped at 1 MiB, posts at 256 KiB / 200 per 10 s | Orca recipes reference |
 | A handler error whose `code` is not a host error code reaches the panel as `action_failed`, so every request answers a `Result<T>` envelope (`shared/errors.ts`) and `panel/api.ts` unwraps it | `PanelsApi.handle` typings |
+| `workspace.create` takes a `name` but no branch; Orca makes the branch from its Branch prefix setting plus the name | `orca-host.d.ts` (host API 1.8), Orca Settings → Git |
+| `workspace.open` needs `workspace:write`; `workspace.create` with `agent` needs `agent:launch` | Host API reference |
+| Plugin settings are flat: string, number, integer or boolean | Manifest reference (`SettingContribution`) |
 
 ## 3. Shape
 
@@ -34,9 +39,12 @@ design gets there later.
 │ worker/handlers.ts  ◄────────────────────────────────────┼──┘
 │   ├─ services/auth-service.ts                            │
 │   ├─ services/task-service.ts ──► tracker/tracker.ts (port)
-│   └─ services/edit-service.ts        ▲                   │
+│   ├─ services/edit-service.ts        ▲                   │
+│   └─ services/worktree-service.ts ──► OrcaWorkspaces,     │
+│                                      SettingsReader (ports)
 │ worker/stores/* ──► KeyValueStore (orca.storage)         │
-│ worker/orca-adapters.ts ──► orca.storage / secrets       │
+│ worker/orca-adapters.ts ──► orca.storage / secrets /     │
+│                     settings / workspace.* / project.list│
 │ clickup/http.ts + clickup-tracker.ts ──► api.clickup.com │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -59,6 +67,7 @@ src/
     task-filter.ts         My tasks and Browse filters, presets, sort
     status-pick.ts         which status a subtask checkbox ticks to / back
     display.ts             tones, labels, due text, markdown preview
+    worktree.ts            Start in worktree: settings, templates, slugs, worktree names
   tracker/tracker.ts       TaskTracker port
   clickup/                 ClickUp API v2 adapter (worker-only)
     http.ts                fetch, auth header, timeouts, error classification, rate limit
@@ -67,17 +76,18 @@ src/
     clickup-tracker.ts     TaskTracker over ClickUpHttp
   worker.ts                manifest `main`: activate() = composition root
   worker/
-    ports.ts               KeyValueStore, SecretStore, PanelPoster, Clock
+    ports.ts               KeyValueStore, SecretStore, PanelPoster, Clock, SettingsReader, OrcaWorkspaces
     orca-adapters.ts       ports over OrcaWorkerApi
     handlers.ts            protocol requests → services; validates input; maps errors
-    stores/                cache-store, prefs-store (over KeyValueStore)
-    services/              auth, task (cache + stale), edit (writes)
+    stores/                cache-store, prefs-store, worktree-store (over KeyValueStore)
+    services/              auth, task (cache + stale), edit (writes), worktree (Start in worktree)
   panel.tsx                manifest panel entry: setup() + router by screen
   panel/
     state.ts               atoms (screen, auth, tasks, filters, browse, drafts)
     api.ts                 typed wrappers over plugin.request + error → message
     edit.ts                inline edit actions
     settings.ts            Settings tab actions
+    worktree.ts            Start form and Open worktree actions
     views/                 ConnectView, TaskListView, BrowseView, TaskDetailView, SettingsView, detail/*
   **/*.test.ts(x)          beside the code they test; run by `orca plugin test`
 ```
@@ -92,6 +102,9 @@ src/
 | List statuses | CacheStore | storage | `cache.statuses` `{[listId]: {fetchedAt, statuses}}` |
 | Spaces of the Workspace | CacheStore | storage | `cache.spaces` (1 h) |
 | Folders + Lists of a Space | CacheStore | storage | `cache.children` (1 h) |
+| Task ↔ worktree link | WorktreeStore | storage | `worktree.link.<taskId>` `{taskId, projectId, hostId, workspaceId, name, createdAt}` |
+| Last project + base branch per List | WorktreeStore | storage | `worktree.lastByList` `{[listId]: {projectKey, baseBranch}}` (newest 200) |
+| Start in worktree settings | Orca | settings | `contributes.settings` keys, read by WorktreeService |
 | UI screen, filters, drafts | panel | atoms | keyed atoms, `persist: 'plugin'` for filters |
 
 The worker restarts on save and when idle, so it keeps nothing important in memory. The panel never
@@ -131,6 +144,20 @@ includeClosed})`. **Load more** asks for the next page (100 tasks a page) until 
 never blocks the render. **Load older** passes the `next` cursor. An attachment opens with
 `shell.openExternal`, only from a press, and only when its https URL belongs to the loaded task.
 
+**Start in worktree.** Opening a task also runs `worktree.link({taskId})`: the stored link, and
+whether `workspace.list` still has its worktree. A link saved without its id (a lost create answer)
+is repaired by name. The section shows **Open worktree** (`worktree.open` → `workspace.open`) or
+**Start in worktree**. Start runs `worktree.prepare`: Orca's Git projects, the project from the
+`projectByList` setting (List, then Space), else the last one used for the List, and the name and
+prompt rendered from the templates (`shared/worktree.ts`). The person edits the form and presses
+Start: `worktree.start` opens the linked worktree if it still exists; otherwise it refuses a name
+the project already has, saves the link without an id, calls `workspace.create` (`open`, `agent`,
+`prompt`), and saves the id. When the create fails it looks for the worktree by name: found means
+the agent failed after the worktree existed (linked, with a warning); not found drops the link.
+Then it remembers the project and base branch for the List and, with `statusOnStart`, moves the
+task. A double press is refused while a start for that task runs. Links survive disconnect and
+`cache.clear`: they describe Orca worktrees, not ClickUp data.
+
 **Edit.** Each control writes one field (`tasks.patch`, `tasks.tag`, `tasks.checklist`,
 `tasks.createSubtask`, `comments.*`) and answers the fresh `TaskDetail`. Text fields send
 `expectedUpdatedAt`: the worker re-fetches first and writes nothing when the task changed
@@ -143,20 +170,30 @@ never blocks the render. **Load older** passes the `next` cursor. An attachment 
 - Task text from ClickUp is untrusted and renders as plain text or the components kit's Markdown.
 - External links open only from a press (`shell.openExternal` needs a gesture). The panel shows
   ClickUp URLs from the API and never builds them from user text.
-- Least privilege: `secrets:own` (token) and `storage:own` (cache, prefs). No workspace, agent or
-  terminal access, no hooks.
+- Least privilege: `secrets:own` (token), `storage:own` (cache, prefs, links), `settings:own`
+  (Start in worktree settings), `workspace:read` (projects, worktree exists), `workspace:create`
+  and `agent:launch` (Start), `workspace:write` (Open worktree only). No terminal access, no hooks.
+  Workspace calls run only from a press in the task view.
+- The prompt is task text from ClickUp, sent to the agent the person picks. The form shows it
+  before Start, and the worker caps it at 16 000 characters.
 
 ## 8. Extension points
 
 - **Another tracker**: add `src/<tracker>/` implementing `TaskTracker` and swap the factory in
   `worker.ts`. Services, stores and panel stay as they are.
 - **Orca task sources** (when #26281 ships): add a thin adapter that exposes `TaskService` through
-  the new contribution point. The ClickUp code is already free of UI.
+  the new contribution point. The ClickUp code is already free of UI. Orca's New Workspace
+  "Create From" list could then offer ClickUp tasks, reusing `shared/worktree.ts` for names and
+  prompts.
+- **Own branch names**: if `workspace.create` gains a `branch` field, add a `branchTemplate`
+  setting and pass it through `OrcaWorkspaces.create`.
 
 ## 9. Testing
 
 - `orca plugin test .` runs every `*.test.ts(x)` under `src/` with `orca/testing`.
 - Pure modules (`shared/`, `clickup/mapper.ts`): plain input → output tests.
+- WorktreeService: `FakeWorkspaces` and `FakeSettings` (`worker/testing/fakes.ts`) over the real
+  TaskService and a FakeTracker.
 - `clickup/http.ts` and `clickup-tracker.ts`: a fake `FetchLike` that records requests and returns
   canned responses (fixtures in `clickup/fixtures.ts`).
 - Stores: an in-memory `KeyValueStore` (`worker/testing/memory-kv.ts`).

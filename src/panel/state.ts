@@ -16,7 +16,9 @@ import type {
   CommentCursor,
   TaskDetail,
   TaskListResult,
-  TaskSummary
+  TaskSummary,
+  WorktreeDraft,
+  WorktreeLinkState
 } from '../shared/model'
 
 export type Screen = { name: 'list' } | { name: 'detail'; taskId: string; backTo: string | null }
@@ -182,6 +184,35 @@ export const commentDrafts = atom<Record<string, string>>('commentDrafts', {})
 
 /** People inserted as `@Name` per draft key; dropped if their `@Name` leaves the text. */
 export const commentMentions = atom<Record<string, Person[]>>('commentMentions', {})
+
+// ── Start in worktree ─────────────────────────────────────────────────────
+
+/** The open task's worktree link. `state` null while loading or when the lookup failed. */
+export interface WorktreeView {
+  taskId: string
+  loading: boolean
+  state: WorktreeLinkState | null
+  /** The action in flight: opening the form or the linked worktree. */
+  busy: 'prepare' | 'open' | null
+  error: PluginErrorShape | null
+  /** A success or warning line after a start. */
+  notice: Notice | null
+}
+export const worktree = atom<WorktreeView | null>('worktree', null)
+
+/** The open Start form: the worker's draft plus what the person changed. */
+export interface WorktreeForm {
+  taskId: string
+  draft: WorktreeDraft
+  projectKey: string
+  baseBranch: string
+  agent: string
+  name: string
+  prompt: string
+  starting: boolean
+  error: PluginErrorShape | null
+}
+export const worktreeForm = atom<WorktreeForm | null>('worktreeForm', null)
 
 const folderKey = (id: string) => `folder:${id}`
 

@@ -31,3 +31,36 @@ export type Clock = () => number
 export interface Clipboard {
   write(text: string): Promise<boolean>
 }
+
+/** The plugin's own settings as Orca's Settings holds them (orca.settings, with declared defaults). */
+export interface SettingsReader {
+  read(): Promise<Record<string, JsonValue>>
+}
+
+/** A Git worktree workspace Orca knows. */
+export interface OrcaWorktree {
+  id: string
+  name: string
+  projectId: string | null
+  hostId: string | null
+  branch: string | null
+}
+
+/** Orca's projects and worktrees (workspace.* and project.list host calls). Errors are host errors. */
+export interface OrcaWorkspaces {
+  /** Git projects that are not hidden. */
+  listProjects(): Promise<import('../shared/model').OrcaProject[]>
+  /** Every worktree workspace Orca lists. */
+  listWorktrees(): Promise<OrcaWorktree[]>
+  /** Creates a worktree and, with `agent`, starts it there with `prompt`; Orca shows the new worktree. */
+  create(input: {
+    projectId: string
+    hostId: string | null
+    name: string
+    baseBranch: string | null
+    agent: string | null
+    prompt: string | null
+  }): Promise<{ workspaceId: string }>
+  /** Shows a workspace in Orca. */
+  open(workspaceId: string): Promise<void>
+}

@@ -3,7 +3,7 @@
 **Name:** ClickUp Tasks
 
 **Description (≤ 120 chars):**
-ClickUp in Orca's sidebar: see your tasks, browse Lists, edit status, checklists and comments.
+ClickUp in Orca's sidebar: see and edit your tasks, and start one in a worktree with a coding agent.
 
 **Highlights**
 
@@ -11,9 +11,10 @@ ClickUp in Orca's sidebar: see your tasks, browse Lists, edit status, checklists
 - Browse any Space, Folder and List of your Workspace.
 - Edit status, priority, dates, assignees, tags and the description in place.
 - Manage checklists, subtasks and comments (replies, @mentions, resolve).
-- Token stays in the OS keychain; only two permissions (secrets, storage); no telemetry.
+- Start a task in a new Orca worktree with a coding agent and the task as its prompt; names and prompt are settings.
+- Token stays in the OS keychain; workspace access only when you press Start or Open; no telemetry.
 
-**Keywords:** clickup, clickup integration, tasks, issues, project management, sprint, checklist, sidebar, productivity
+**Keywords:** clickup, clickup integration, tasks, issues, project management, sprint, checklist, sidebar, worktree, coding agent, productivity
 
 **Repo topics:** `orca-plugin`, `orca`, `clickup`, `clickup-api`, `clickup-integration`, `task-management`, `project-management`, `productivity`, `developer-tools`
 

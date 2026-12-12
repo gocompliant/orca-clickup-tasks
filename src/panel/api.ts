@@ -151,7 +151,9 @@ export async function openTask(taskId: string, backTo: string | null = null): Pr
   if (read(s.editing)?.taskId !== taskId) set(s.editing, null)
   if (read(s.picker)?.taskId !== taskId) set(s.picker, null)
   set(s.spaceTags, null)
+  if (read(s.worktreeForm)?.taskId !== taskId) set(s.worktreeForm, null)
   void loadComments(taskId, false)
+  void loadWorktreeLink(taskId)
   try {
     const task = await call('tasks.get', { taskId })
     const statuses = await call('tasks.statuses', { listId: task.list.id })
@@ -160,6 +162,26 @@ export async function openTask(taskId: string, backTo: string | null = null): Pr
   } catch (error) {
     update(s.detail, (d) => (d && d.taskId === taskId ? { ...d, error: toErrorShape(error) } : d))
   }
+}
+
+/**
+ * Whether the task has a worktree in Orca, for the Start / Open button. Never blocks the detail: on a
+ * failure the section still offers Start, and the start itself reports what went wrong.
+ */
+export async function loadWorktreeLink(taskId: string): Promise<void> {
+  update(s.worktree, (w) =>
+    w && w.taskId === taskId
+      ? { ...w, loading: true, error: null }
+      : { taskId, loading: true, state: null, busy: null, error: null, notice: null }
+  )
+  let state: s.WorktreeView['state'] = null
+  let error: s.WorktreeView['error'] = null
+  try {
+    state = await call('worktree.link', { taskId })
+  } catch (e) {
+    error = toErrorShape(e)
+  }
+  update(s.worktree, (w) => (w && w.taskId === taskId ? { ...w, loading: false, state, error } : w))
 }
 
 export function isOpen(taskId: string): boolean {
@@ -241,6 +263,7 @@ export async function reloadTask(): Promise<void> {
   set(s.detailRefreshing, true)
   set(s.notice, null)
   void loadComments(taskId, false)
+  void loadWorktreeLink(taskId)
   try {
     const task = await call('tasks.get', { taskId })
     const statuses = await call('tasks.statuses', { listId: task.list.id })
@@ -266,6 +289,8 @@ export function back(): void {
   }
   set(s.screen, { name: 'list' })
   set(s.detail, null)
+  set(s.worktree, null)
+  set(s.worktreeForm, null)
   set(s.comments, null)
   set(s.replies, {})
   set(s.notice, null)

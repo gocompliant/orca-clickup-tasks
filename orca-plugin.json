@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "clickup-tasks",
   "name": "ClickUp Tasks",
-  "version": "0.1.5",
-  "description": "ClickUp in Orca's sidebar: see the tasks assigned to you, browse Spaces, Folders and Lists, and edit status, priority, due dates, assignees, checklists, subtasks and comments without leaving Orca.",
+  "version": "0.2.0",
+  "description": "ClickUp in Orca's sidebar: see the tasks assigned to you, browse Spaces, Folders and Lists, edit tasks in place, and start a task in a new worktree with a coding agent.",
   "author": {
     "name": "Gia Thinh",
     "url": "https://github.com/gthjnk"
@@ -31,6 +31,127 @@
         "entry": "src/panel.tsx",
         "ui": "components"
       }
+    ],
+    "settings": [
+      {
+        "key": "worktreeNameTemplate",
+        "title": "Worktree name",
+        "type": "string",
+        "default": "{customId|id}-{title}",
+        "maxLength": 200,
+        "description": "Name of the worktree \"Start in worktree\" creates. Orca adds its branch prefix (Settings → Git → Branch prefix) to make the branch name. Tokens: {id}, {customId}, {customId|id} (custom ID, else ID), {title} (slugged task name), {list}, {status}, {user}."
+      },
+      {
+        "key": "promptTemplate",
+        "title": "Agent prompt",
+        "type": "string",
+        "multiline": true,
+        "default": "Work on this ClickUp task.\n\n# {rawTitle}\n\n- Task: {customId|id}\n- Link: {url}\n- List: {list}\n- Status: {status}\n\n## Description\n\n{description}\n\n## Checklists\n\n{checklists}",
+        "maxLength": 8000,
+        "description": "First prompt sent to the agent, as Markdown. Tokens: {rawTitle}, {url}, {description}, {checklists}, {id}, {customId}, {list}, {status}, {user}. A heading whose section ends up empty is dropped."
+      },
+      {
+        "key": "slugMaxLength",
+        "title": "Title slug: maximum length",
+        "type": "integer",
+        "default": 60,
+        "minimum": 10,
+        "maximum": 200,
+        "description": "Longest {title} in the worktree name. The slug is cut at a word end."
+      },
+      {
+        "key": "slugSeparator",
+        "title": "Title slug: word separator",
+        "type": "string",
+        "default": "-",
+        "enum": [
+          "-",
+          "_",
+          "."
+        ],
+        "enumLabels": [
+          "Hyphen (-)",
+          "Underscore (_)",
+          "Dot (.)"
+        ],
+        "description": "Joins the words of {title}."
+      },
+      {
+        "key": "slugUmlauts",
+        "title": "Title slug: umlauts",
+        "type": "string",
+        "default": "strip",
+        "enum": [
+          "strip",
+          "expand"
+        ],
+        "enumLabels": [
+          "Strip accents (ä → a)",
+          "Expand umlauts (ä → ae)"
+        ],
+        "description": "How letters like ä, é and ß become plain ASCII in {title}. ß is always ss."
+      },
+      {
+        "key": "defaultAgent",
+        "title": "Default agent",
+        "type": "string",
+        "default": "claude",
+        "enum": [
+          "claude",
+          "codex",
+          "gemini",
+          "opencode",
+          "copilot",
+          "cursor",
+          "droid",
+          "qwen-code",
+          "kimi",
+          "grok",
+          "none"
+        ],
+        "enumLabels": [
+          "Claude Code",
+          "Codex",
+          "Gemini",
+          "OpenCode",
+          "GitHub Copilot",
+          "Cursor",
+          "Droid",
+          "Qwen Code",
+          "Kimi",
+          "Grok",
+          "No agent (worktree only)"
+        ],
+        "description": "Agent the Start form picks first. You can change it per start."
+      },
+      {
+        "key": "projectByList",
+        "title": "Orca project per ClickUp List",
+        "type": "string",
+        "multiline": true,
+        "default": "",
+        "maxLength": 8000,
+        "placeholder": "901512345678 = my-repo",
+        "description": "One line per entry: a ClickUp List or Space id, \"=\", then an Orca project name or id. A List entry wins over its Space. Without an entry the form picks the project you last used for that List."
+      },
+      {
+        "key": "statusOnStart",
+        "title": "ClickUp status on start",
+        "type": "string",
+        "default": "",
+        "maxLength": 100,
+        "placeholder": "in progress",
+        "description": "Status the task moves to when its worktree is created. Leave empty to keep the status."
+      },
+      {
+        "key": "userName",
+        "title": "Your name for {user}",
+        "type": "string",
+        "default": "",
+        "maxLength": 100,
+        "placeholder": "Your OS user name",
+        "description": "Value of {user} in the worktree name. Leave empty to use your OS user name."
+      }
     ]
   },
   "capabilities": [
@@ -39,6 +160,21 @@
     },
     {
       "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:launch"
     }
   ]
 }

@@ -744,3 +744,104 @@ describe('task editing (8b)', () => {
     assert.deepEqual([...view.errors], [])
   })
 })
+
+describe('start in worktree', () => {
+  const openDetail = async (view: { press: (t: never) => Promise<void> }) => {
+    await view.press({ type: 'ListItem', label: 'Migrate billing webhooks to v2' } as never)
+  }
+  const link = { taskId: detail.id, projectId: 'p1', hostId: 'local', workspaceId: 'ws1', name: 'PR-7-migrate', createdAt: 1 }
+  const draft = {
+    taskId: detail.id,
+    projects: [
+      { id: 'p1', name: 'web', hostId: 'local', path: '/code/web' },
+      { id: 'p2', name: 'api', hostId: 'local', path: '/code/api' }
+    ],
+    projectKey: 'local|p1',
+    baseBranch: '',
+    agent: 'claude',
+    name: '86c1x2a-Migrate-billing-webhooks-to-v2',
+    prompt: '# Migrate billing webhooks to v2',
+    unknownMappedProject: null
+  }
+
+  test('Start opens the form; Start sends the edited form; the section then offers Open worktree', async () => {
+    // Like the worker: the link exists once the start answered (the panel reloads the task after it).
+    let started = false
+    const host = mockHost({
+      requests: requests({
+        'worktree.link': () => ok(started ? { link, exists: true } : { link: null, exists: false }),
+        'worktree.prepare': ok(draft),
+        'worktree.start': () => {
+          started = true
+          return ok({ workspaceId: 'ws1', created: true, link, warning: null })
+        }
+      })
+    })
+    const view = await mount(panel, { host })
+    await openDetail(view)
+    await view.press({ text: 'Start in worktree' } as never)
+    assert.equal(view.valueOf({ label: 'Worktree name' } as never), draft.name)
+    assert.equal(view.valueOf({ label: 'Prompt' } as never), draft.prompt)
+
+    await view.select({ label: 'Orca project' } as never, 'local|p2')
+    await view.type({ label: 'Base branch' } as never, 'develop')
+    await view.type({ label: 'Worktree name' } as never, 'PR-7-migrate', { replace: true })
+    await view.press({ text: 'Start' } as never)
+
+    const sent = JSON.stringify(callsOf(host, 'worktree.start')[0])
+    for (const part of ['"projectKey":"local|p2"', '"baseBranch":"develop"', '"name":"PR-7-migrate"', '"agent":"claude"']) {
+      assert.ok(sent.includes(part), sent)
+    }
+    assert.ok(view.find({ text: 'Open worktree' } as never))
+    assert.ok(JSON.stringify(view.tree()).includes('Created worktree PR-7-migrate and started Claude Code.'))
+    assert.deepEqual([...view.errors], [])
+  })
+
+  test('a bad name disables Start and says why; "No agent" hides the prompt', async () => {
+    const host = mockHost({
+      requests: requests({ 'worktree.link': ok({ link: null, exists: false }), 'worktree.prepare': ok(draft) })
+    })
+    const view = await mount(panel, { host })
+    await openDetail(view)
+    await view.press({ text: 'Start in worktree' } as never)
+    await view.type({ label: 'Worktree name' } as never, 'has space', { replace: true })
+    assert.ok(JSON.stringify(view.tree()).includes('Use only letters, digits'))
+    await assert.rejects(view.press({ text: 'Start' } as never), /disabled/)
+    assert.equal(callsOf(host, 'worktree.start').length, 0)
+    await view.select({ label: 'Agent' } as never, 'none')
+    assert.equal(view.find({ label: 'Prompt' } as never), null)
+    await view.press({ text: 'Cancel' } as never)
+    assert.ok(view.find({ text: 'Start in worktree' } as never))
+  })
+
+  test('a linked task shows Open worktree, which asks the worker to open it', async () => {
+    const host = mockHost({
+      requests: requests({
+        'worktree.link': ok({ link, exists: true }),
+        'worktree.open': ok({ link, exists: true })
+      })
+    })
+    const view = await mount(panel, { host })
+    await openDetail(view)
+    assert.equal(view.find({ text: 'Start in worktree' } as never), null)
+    await view.press({ text: 'Open worktree' } as never)
+    assert.equal(callsOf(host, 'worktree.open').length, 1)
+    assert.deepEqual([...view.errors], [])
+  })
+
+  test('a worker error on start keeps the form open with the message', async () => {
+    const host = mockHost({
+      requests: requests({
+        'worktree.link': ok({ link: null, exists: false }),
+        'worktree.prepare': ok(draft),
+        'worktree.start': { ok: false, error: { code: 'conflict', message: 'web already has a worktree named "x". Change the name.' } }
+      })
+    })
+    const view = await mount(panel, { host })
+    await openDetail(view)
+    await view.press({ text: 'Start in worktree' } as never)
+    await view.press({ text: 'Start' } as never)
+    assert.ok(view.summary().join('\n').includes('already has a worktree'))
+    assert.ok(view.find({ label: 'Worktree name' } as never))
+  })
+})

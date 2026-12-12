@@ -10,17 +10,21 @@ import type {
   DateValue,
   Person,
   Priority,
-  TaskPatch
+  TaskPatch,
+  WorktreeStartRequest
 } from '../shared/model'
+import { baseBranchProblem, isAgent, worktreeNameProblem } from '../shared/worktree'
 import type { Clipboard, PanelPoster } from './ports'
 import type { AuthService } from './services/auth-service'
 import type { EditService } from './services/edit-service'
 import type { TaskService } from './services/task-service'
+import type { WorktreeService } from './services/worktree-service'
 
 export interface Services {
   auth: AuthService
   tasks: TaskService
   edit: EditService
+  worktree: WorktreeService
   clipboard: Clipboard
   /** Current time, for the 'tasks.changed' that follows cache.clear. */
   clock: () => number
@@ -245,6 +249,33 @@ function optionalEpochMs(value: unknown, field: string): number | undefined {
   return value
 }
 
+/** The panel's prompt box holds this much; Orca types the prompt into the agent's terminal. */
+const MAX_PROMPT = 16_000
+
+/** A Start form answer from the panel, strictly validated. */
+export function parseStartRequest(value: unknown): WorktreeStartRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new PluginError('invalid_input', 'Start request must be an object.')
+  }
+  const v = value as Record<string, unknown>
+  const name = typeof v.name === 'string' ? v.name.trim() : ''
+  const nameProblem = worktreeNameProblem(name)
+  if (nameProblem) throw new PluginError('invalid_input', `Worktree name: ${nameProblem}`)
+  const baseBranch = typeof v.baseBranch === 'string' ? v.baseBranch.trim() : ''
+  const branchProblem = baseBranchProblem(baseBranch)
+  if (branchProblem) throw new PluginError('invalid_input', `Base branch: ${branchProblem}`)
+  if (typeof v.agent !== 'string' || !isAgent(v.agent)) throw new PluginError('invalid_input', 'Pick an agent from the list.')
+  const prompt = optionalText(v.prompt, 'Prompt', MAX_PROMPT) ?? ''
+  return {
+    taskId: requireString(v.taskId, 'taskId'),
+    projectKey: requireString(v.projectKey, 'Orca project'),
+    baseBranch,
+    agent: v.agent,
+    name,
+    prompt
+  }
+}
+
 export function registerHandlers(orca: OrcaWorkerApi, s: Services): void {
   const r = <T>(name: string, work: () => Promise<T>) => respond(s.log, name, work, () => s.auth.invalidate())
   const handle = orca.panels.handle.bind(orca.panels)
@@ -366,6 +397,17 @@ export function registerHandlers(orca: OrcaWorkerApi, s: Services): void {
       return { ok: true as const }
     })
   )
+  handle('worktree.link', (input) =>
+    r('worktree.link', () => s.worktree.linkState(requireString(input?.taskId, 'taskId')))
+  )
+  handle('worktree.prepare', (input) =>
+    r('worktree.prepare', () => s.worktree.prepare(requireString(input?.taskId, 'taskId')))
+  )
+  handle('worktree.start', (input) => r('worktree.start', () => s.worktree.start(parseStartRequest(input))))
+  handle('worktree.open', (input) =>
+    r('worktree.open', () => s.worktree.open(requireString(input?.taskId, 'taskId')))
+  )
+
   handle('cache.clear', () =>
     r('cache.clear', async () => {
       await s.tasks.clearCaches()

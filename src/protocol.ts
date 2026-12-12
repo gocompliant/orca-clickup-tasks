@@ -18,7 +18,11 @@ import type {
   TaskDetail,
   TaskListResult,
   TaskPatch,
-  UpdateTaskRequest
+  UpdateTaskRequest,
+  WorktreeDraft,
+  WorktreeLinkState,
+  WorktreeStartRequest,
+  WorktreeStartResult
 } from './shared/model'
 
 export {}
@@ -93,6 +97,15 @@ declare module 'orca' {
     'clipboard.copyTaskUrl': { input: { url: string }; output: Result<{ ok: true }> }
     /** Drops cached tasks, statuses and the Browse tree (not the token or Workspace choice), then posts 'tasks.changed'. */
     'cache.clear': { output: Result<{ ok: true }> }
+
+    /** The task's worktree link and whether Orca still has that worktree. */
+    'worktree.link': { input: { taskId: string }; output: Result<WorktreeLinkState> }
+    /** The Start form: Orca's Git projects, a suggested project and base branch, the rendered name and prompt. */
+    'worktree.prepare': { input: { taskId: string }; output: Result<WorktreeDraft> }
+    /** Creates the worktree and starts the agent; opens the linked worktree instead when it still exists. */
+    'worktree.start': { input: WorktreeStartRequest; output: Result<WorktreeStartResult> }
+    /** Shows the task's linked worktree in Orca. */
+    'worktree.open': { input: { taskId: string }; output: Result<WorktreeLinkState> }
   }
 
   interface PluginPanelEvents {

@@ -4,7 +4,9 @@ import type {
   ChecklistAction, ClickUpUser, CommentCursor, CommentInput, CommentPage, Person, SpaceChildren, SpaceRef, StatusOption, TaskComment, TaskDetail, TaskPatch, TaskSummary, Team
 } from '../../shared/model'
 import type { TaskTracker } from '../../tracker/tracker'
-import type { PanelPoster, SecretStore } from '../ports'
+import type { JsonValue } from 'orca'
+import type { OrcaProject } from '../../shared/model'
+import type { OrcaWorkspaces, OrcaWorktree, PanelPoster, SecretStore, SettingsReader } from '../ports'
 
 export function taskDetail(overrides: Partial<TaskDetail> = {}): TaskDetail {
   return {
@@ -126,4 +128,35 @@ export class MemorySecrets implements SecretStore {
 export function manualClock(start = 1_795_186_000_000): { now: () => number; advance: (ms: number) => void } {
   let t = start
   return { now: () => t, advance: (ms) => { t += ms } }
+}
+
+/** Orca's projects and worktrees in memory. `createFails` makes the next create throw after (or without) creating. */
+export class FakeWorkspaces implements OrcaWorkspaces {
+  projects: OrcaProject[] = [{ id: 'p1', name: 'web', hostId: 'local', path: '/code/web' }]
+  worktrees: OrcaWorktree[] = []
+  creates: Parameters<OrcaWorkspaces['create']>[0][] = []
+  opened: string[] = []
+  createFails: { error: Error; created: boolean } | null = null
+  private next = 1
+
+  async listProjects() { return this.projects }
+  async listWorktrees() { return this.worktrees }
+  async create(input: Parameters<OrcaWorkspaces['create']>[0]) {
+    this.creates.push(input)
+    const workspaceId = `ws${this.next++}`
+    const fail = this.createFails
+    this.createFails = null
+    if (!fail || fail.created) {
+      this.worktrees.push({ id: workspaceId, name: input.name, projectId: input.projectId, hostId: input.hostId, branch: `jm/${input.name}` })
+    }
+    if (fail) throw fail.error
+    return { workspaceId }
+  }
+  async open(workspaceId: string) { this.opened.push(workspaceId) }
+}
+
+/** Settings as Orca would answer them: what a test sets, nothing else (defaults come from parseSettings). */
+export class FakeSettings implements SettingsReader {
+  values: Record<string, JsonValue> = {}
+  async read() { return this.values }
 }

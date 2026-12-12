@@ -268,5 +268,30 @@ export default defineCheck({
       'tasks.statuses': { ok: true, value: json(checkStatuses) },
       'tasks.comments': { ok: true, value: { comments: json(checkComments), next: { start: 1, startId: 'c3' } } }
     } as never
+  },
+  // The real worker answers worktree.link from the stored link and Orca's worktree list: Open worktree shows.
+  detailWorktreeLinked: {
+    ...connected,
+    persisted: { plugin: { screen: { name: 'detail', taskId: checkDetail.id, backTo: null } } },
+    storage: {
+      ...connected.storage,
+      [`worktree.link.${checkDetail.id}`]: {
+        taskId: checkDetail.id, projectId: 'p1', hostId: 'local', workspaceId: 'ws1', name: '86c1x2a-Migrate-billing-webhooks-to-v2', createdAt: now
+      }
+    },
+    results: {
+      ...connected.results,
+      'workspace.list': {
+        workspaces: [
+          { id: 'ws1', kind: 'worktree', name: '86c1x2a-Migrate-billing-webhooks-to-v2', projectId: 'p1', path: '/code/web/86c1x2a', branch: 'jm/86c1x2a-Migrate-billing-webhooks-to-v2', hostId: 'local' }
+        ],
+        truncated: false
+      }
+    },
+    requests: {
+      'tasks.get': { ok: true, value: json(checkDetail) },
+      'tasks.statuses': { ok: true, value: json(checkStatuses) },
+      'tasks.comments': { ok: true, value: { comments: [], next: null } }
+    } as never
   }
 })

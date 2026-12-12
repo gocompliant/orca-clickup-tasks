@@ -252,3 +252,68 @@ export interface UpdateTaskRequest {
   /** Comment text (plain); omit or empty to post none. */
   comment?: string
 }
+
+// ── Start in worktree ─────────────────────────────────────────────────────
+
+/** An Orca Git project a worktree can start in. */
+export interface OrcaProject {
+  id: string
+  name: string
+  /** `local`, `ssh:…` or `runtime:…`; null when Orca names none. */
+  hostId: string | null
+  path: string
+}
+
+/** The task ↔ worktree link the worker stores. `workspaceId` is null while a create is in flight. */
+export interface WorktreeLink {
+  taskId: string
+  projectId: string
+  hostId: string | null
+  workspaceId: string | null
+  /** The worktree name the plugin asked Orca for. */
+  name: string
+  /** Epoch ms. */
+  createdAt: number
+}
+
+/** A task's link and whether its worktree still exists in Orca. */
+export interface WorktreeLinkState {
+  link: WorktreeLink | null
+  /** False when the linked worktree was removed in Orca (or the link never got its id). */
+  exists: boolean
+}
+
+/** What the Start form opens with: projects to pick from and the rendered name and prompt. */
+export interface WorktreeDraft {
+  taskId: string
+  projects: OrcaProject[]
+  /** Suggested project (see projectKey): the setting for the List or Space, else the last one used for the List. '' when none. */
+  projectKey: string
+  /** The last base branch used for this List and project; '' means the project default. */
+  baseBranch: string
+  agent: string
+  name: string
+  prompt: string
+  /** What `projectByList` names for this task when no Orca project matches it; the form says so. */
+  unknownMappedProject: string | null
+}
+
+/** The Start form's answer. */
+export interface WorktreeStartRequest {
+  taskId: string
+  /** projectKey of the chosen project. */
+  projectKey: string
+  baseBranch: string
+  agent: string
+  name: string
+  prompt: string
+}
+
+export interface WorktreeStartResult {
+  workspaceId: string
+  /** False when an existing linked worktree was opened instead. */
+  created: boolean
+  link: WorktreeLink
+  /** Something that went wrong after the worktree existed (e.g. the status change); shown, not fatal. */
+  warning: string | null
+}
