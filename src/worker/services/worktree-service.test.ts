@@ -4,7 +4,7 @@ import type { WorktreeStartRequest } from '../../shared/model'
 import { CacheStore } from '../stores/cache-store'
 import { PrefsStore } from '../stores/prefs-store'
 import { WorktreeStore } from '../stores/worktree-store'
-import { FakeSettings, FakeTracker, FakeWorkspaces, manualClock, MemorySecrets, recordingPoster } from '../testing/fakes'
+import { FakeCli, FakeSettings, FakeTracker, FakeWorkspaces, manualClock, MemorySecrets, recordingPoster } from '../testing/fakes'
 import { MemoryKeyValueStore } from '../testing/memory-kv'
 import { AuthService } from './auth-service'
 import { TaskService } from './task-service'
@@ -22,10 +22,11 @@ async function world() {
   await auth.connect('pk_1')
   const tasks = new TaskService({ auth, cache, post, clock: clock.now })
   const orca = new FakeWorkspaces()
+  const cli = new FakeCli(orca)
   const settings = new FakeSettings()
   const store = new WorktreeStore(kv)
-  const worktree = new WorktreeService({ tasks, orca, settings, store, osUser: () => 'jmattes', clock: clock.now })
-  return { kv, tracker, orca, settings, store, worktree }
+  const worktree = new WorktreeService({ tasks, orca, cli, settings, store, osUser: () => 'jmattes', clock: clock.now })
+  return { kv, tracker, orca, cli, settings, store, worktree }
 }
 
 function request(overrides: Partial<WorktreeStartRequest> = {}): WorktreeStartRequest {
@@ -200,5 +201,50 @@ describe('WorktreeService links', () => {
     await w.worktree.start(request())
     await w.worktree.open('86c1x2a')
     assert.deepEqual(w.orca.opened, ['ws1'])
+  })
+})
+
+describe('WorktreeService with launchVia "cli"', () => {
+  test('creates through the CLI and links the worktree it finds by name', async () => {
+    const w = await world()
+    w.settings.values = { launchVia: 'cli', orcaCliPath: '/opt/orca' }
+    const result = await w.worktree.start(request({ baseBranch: 'main' }))
+    assert.equal(w.orca.creates.length, 0)
+    assert.deepEqual(w.cli.creates, [{ projectId: 'p1', name: NAME, baseBranch: 'main', agent: 'claude', prompt: 'Do it', cliPath: '/opt/orca' }])
+    assert.equal(result.workspaceId, `identity:${NAME}`)
+    assert.equal((await w.store.link('86c1x2a'))?.workspaceId, `identity:${NAME}`)
+  })
+
+  test('no agent, or a project on another host, uses the plugin API', async () => {
+    const w = await world()
+    w.settings.values = { launchVia: 'cli' }
+    await w.worktree.start(request({ agent: 'none' }))
+    assert.equal(w.cli.creates.length, 0)
+    assert.equal(w.orca.creates.length, 1)
+
+    const v = await world()
+    v.settings.values = { launchVia: 'cli' }
+    v.orca.projects = [{ id: 'p1', name: 'web', hostId: 'ssh:box', path: '/srv/web' }]
+    await v.worktree.start(request({ projectKey: 'ssh:box|p1' }))
+    assert.equal(v.cli.creates.length, 0)
+    assert.equal(v.orca.creates.length, 1)
+  })
+
+  test('created but not listed yet: the link waits and the next look finds it', async () => {
+    const w = await world()
+    w.settings.values = { launchVia: 'cli' }
+    w.cli.outcome = 'unlisted'
+    await rejects(w.worktree.start(request()), 'orca_failed')
+    assert.equal((await w.store.link('86c1x2a'))?.workspaceId, null)
+    w.orca.worktrees.push({ id: 'identity:late', name: NAME, projectId: 'p1', hostId: 'local', branch: NAME })
+    assert.equal((await w.worktree.linkState('86c1x2a')).exists, true)
+  })
+
+  test('a failing CLI leaves no link and passes its message on', async () => {
+    const w = await world()
+    w.settings.values = { launchVia: 'cli' }
+    w.cli.outcome = new Error('Repo not found')
+    await assert.rejects(w.worktree.start(request()), (e: unknown) => e instanceof PluginError && e.code === 'orca_failed' && e.message.includes('Repo not found'))
+    assert.equal(await w.store.link('86c1x2a'), null)
   })
 })

@@ -79,6 +79,8 @@ Find them in Orca under **Settings → Plugins → ClickUp Tasks**. All are opti
 | Orca project per ClickUp List (`projectByList`) | empty | One line per entry: `List or Space id = project name or id`. A List entry wins over its Space. |
 | ClickUp status on start (`statusOnStart`) | empty | Status the task moves to when its worktree is created. Empty keeps the status. |
 | Your name for `{user}` (`userName`) | empty | Value of `{user}`. Empty uses your OS user name. |
+| Start the agent through (`launchVia`) | `api` | `api`: the plugin API, which starts the agent in a terminal. `cli`: Orca's CLI, which follows your Chat or terminal choice for the agent. Local projects only. |
+| Orca CLI path (`orcaCliPath`) | empty | Only for `cli`. Empty finds the `orca` command next to the running Orca. |
 
 **Template tokens**
 
@@ -123,6 +125,7 @@ In the worktree name, characters Git does not allow become the separator, and ac
 - Personal API token, not OAuth.
 - Not on Orca's Tasks page, and not in the "Create From" list of Orca's New Workspace dialog: plugins cannot add sources there yet ([stablyai/orca#26281](https://github.com/stablyai/orca/issues/26281)). Use **Start in worktree** in the task view instead.
 - The branch name is Orca's branch prefix plus the worktree name; the plugin API has no separate branch field.
+- The plugin API starts the agent in a terminal, even when your default is a chat. As a workaround, set *Start the agent through* to `cli`: the worker then runs `orca worktree create` (local projects only).
 - Not included yet: creating top-level tasks, time tracking, multiple accounts.
 - ClickUp allows about 100 requests a minute; refresh is disabled briefly if you hit the limit.
 

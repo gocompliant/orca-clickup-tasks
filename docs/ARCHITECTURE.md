@@ -26,6 +26,8 @@ design gets there later.
 | `workspace.create` takes a `name` but no branch; Orca makes the branch from its Branch prefix setting plus the name | `orca-host.d.ts` (host API 1.8), Orca Settings → Git |
 | `workspace.open` needs `workspace:write`; `workspace.create` with `agent` needs `agent:launch` | Host API reference |
 | Plugin settings are flat: string, number, integer or boolean | Manifest reference (`SettingContribution`) |
+| `workspace.create` and `agent.launch` start the agent only in a terminal; the person's Chat setting is honored by `orca worktree create` (CLI) only | `orca-host.d.ts`, manual test |
+| The CLI names worktrees `<repoId>::<path>`, the plugin API `identity:…`; the plugin's project id is the CLI's repo id (`--repo id:<projectId>`) | `orca worktree list --json` vs the stored link |
 
 ## 3. Shape
 
@@ -78,6 +80,7 @@ src/
   worker/
     ports.ts               KeyValueStore, SecretStore, PanelPoster, Clock, SettingsReader, OrcaWorkspaces
     orca-adapters.ts       ports over OrcaWorkerApi
+    orca-cli.ts            `orca worktree create` for launchVia 'cli' (temporary)
     handlers.ts            protocol requests → services; validates input; maps errors
     stores/                cache-store, prefs-store, worktree-store (over KeyValueStore)
     services/              auth, task (cache + stale), edit (writes), worktree (Start in worktree)
@@ -155,7 +158,10 @@ the project already has, saves the link without an id, calls `workspace.create` 
 `prompt`), and saves the id. When the create fails it looks for the worktree by name: found means
 the agent failed after the worktree existed (linked, with a warning); not found drops the link.
 Then it remembers the project and base branch for the List and, with `statusOnStart`, moves the
-task. A double press is refused while a start for that task runs. Links survive disconnect and
+task. A double press is refused while a start for that task runs. With the `launchVia: 'cli'` setting
+(temporary), a start with an agent in a local project runs `orca worktree create` through
+`worker/orca-cli.ts` instead, so Orca starts the agent as a chat when that is the person's choice;
+the CLI answers no plugin id, so the worker finds the worktree by name. Links survive disconnect and
 `cache.clear`: they describe Orca worktrees, not ClickUp data.
 
 **Edit.** Each control writes one field (`tasks.patch`, `tasks.tag`, `tasks.checklist`,
@@ -185,6 +191,8 @@ task. A double press is refused while a start for that task runs. Links survive 
   the new contribution point. The ClickUp code is already free of UI. Orca's New Workspace
   "Create From" list could then offer ClickUp tasks, reusing `shared/worktree.ts` for names and
   prompts.
+- **Chat agents**: when `workspace.create` can start the agent as a chat, drop `worker/orca-cli.ts`,
+  the `OrcaCli` port and the `launchVia` and `orcaCliPath` settings.
 - **Own branch names**: if `workspace.create` gains a `branch` field, add a `branchTemplate`
   setting and pass it through `OrcaWorkspaces.create`.
 

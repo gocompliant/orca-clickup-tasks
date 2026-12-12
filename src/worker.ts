@@ -8,6 +8,7 @@ import { keyValueStore, orcaWorkspaces, panelPoster, secretStore, settingsReader
 import { AuthService } from './worker/services/auth-service'
 import { EditService } from './worker/services/edit-service'
 import { TaskService } from './worker/services/task-service'
+import { orcaCli } from './worker/orca-cli'
 import { WorktreeService } from './worker/services/worktree-service'
 import { CacheStore } from './worker/stores/cache-store'
 import { PrefsStore } from './worker/stores/prefs-store'
@@ -36,6 +37,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   const worktree = new WorktreeService({
     tasks,
     orca: orcaWorkspaces(orca),
+    cli: orcaCli(),
     settings: settingsReader(orca),
     store: new WorktreeStore(kv),
     osUser,

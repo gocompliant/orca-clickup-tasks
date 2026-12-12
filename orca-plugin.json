@@ -151,6 +151,30 @@
         "maxLength": 100,
         "placeholder": "Your OS user name",
         "description": "Value of {user} in the worktree name. Leave empty to use your OS user name."
+      },
+      {
+        "key": "launchVia",
+        "title": "Start the agent through",
+        "type": "string",
+        "default": "api",
+        "enum": [
+          "api",
+          "cli"
+        ],
+        "enumLabels": [
+          "Plugin API (agent in a terminal)",
+          "Orca CLI (follows your Chat or terminal setting)"
+        ],
+        "description": "Orca's plugin API can start an agent only in a terminal. The Orca CLI follows your Chat or terminal choice for the agent. Temporary until the plugin API can start a chat. Local projects only; other hosts use the plugin API."
+      },
+      {
+        "key": "orcaCliPath",
+        "title": "Orca CLI path",
+        "type": "string",
+        "default": "",
+        "maxLength": 1024,
+        "placeholder": "/Applications/Orca.app/Contents/Resources/bin/orca",
+        "description": "Only for \"Orca CLI\" above. Leave empty to find the orca command next to the running Orca."
       }
     ]
   },

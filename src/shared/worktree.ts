@@ -44,6 +44,13 @@ export interface WorktreeSettings {
   statusOnStart: string
   /** Value of `{user}`; '' means the OS user name. */
   userName: string
+  /**
+   * 'api': the plugin API (agent in a terminal). 'cli': Orca's CLI, which follows the person's Chat
+   * or terminal choice. Temporary until the API can start a chat.
+   */
+  launchVia: 'api' | 'cli'
+  /** Path to the `orca` CLI for launchVia 'cli'; '' finds it. */
+  orcaCliPath: string
 }
 
 export const DEFAULT_NAME_TEMPLATE = '{customId|id}-{title}'
@@ -76,7 +83,9 @@ export const DEFAULT_SETTINGS: WorktreeSettings = {
   defaultAgent: 'claude',
   projectByList: '',
   statusOnStart: '',
-  userName: ''
+  userName: '',
+  launchVia: 'api',
+  orcaCliPath: ''
 }
 
 const text = (value: unknown, fallback: string): string => (typeof value === 'string' && value.trim() !== '' ? value : fallback)
@@ -98,7 +107,9 @@ export function parseSettings(raw: Record<string, unknown>): WorktreeSettings {
     defaultAgent: typeof agent === 'string' && isAgent(agent) ? agent : d.defaultAgent,
     projectByList: typeof raw.projectByList === 'string' ? raw.projectByList : '',
     statusOnStart: typeof raw.statusOnStart === 'string' ? raw.statusOnStart.trim() : '',
-    userName: typeof raw.userName === 'string' ? raw.userName.trim() : ''
+    userName: typeof raw.userName === 'string' ? raw.userName.trim() : '',
+    launchVia: raw.launchVia === 'cli' ? 'cli' : 'api',
+    orcaCliPath: typeof raw.orcaCliPath === 'string' ? raw.orcaCliPath.trim() : ''
   }
 }
 

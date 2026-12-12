@@ -11,12 +11,15 @@ type Name = keyof PluginRequests
 type Value<K extends Name> = PluginRequests[K] extends { output: Result<infer T> } ? T : never
 type Input<K extends Name> = PluginRequests[K] extends { input: infer I } ? I : undefined
 
+/** Requests that may take longer than the default 30 s: creating a worktree can run a setup script. */
+const TIMEOUTS: Partial<Record<Name, number>> = { 'worktree.start': 120_000 }
+
 /** plugin.request with the Result envelope unwrapped: resolves the value or throws PluginError. */
 export async function call<K extends Name>(name: K, ...input: Input<K> extends undefined ? [] : [Input<K>]): Promise<Value<K>> {
   const request = plugin.request as unknown as (n: string, i?: unknown, o?: { timeoutMs?: number }) => Promise<Result<Value<K>>>
   let answer: Result<Value<K>>
   try {
-    answer = await request(name, input[0], { timeoutMs: 30_000 })
+    answer = await request(name, input[0], { timeoutMs: TIMEOUTS[name] ?? 30_000 })
   } catch (error) {
     throw new PluginError('orca_failed', messageOf(error))
   }

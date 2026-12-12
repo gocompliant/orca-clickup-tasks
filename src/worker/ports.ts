@@ -64,3 +64,20 @@ export interface OrcaWorkspaces {
   /** Shows a workspace in Orca. */
   open(workspaceId: string): Promise<void>
 }
+
+/**
+ * Orca's own CLI (`orca worktree create`). Temporary: the plugin API starts agents only in a
+ * terminal, while the CLI follows the person's Chat or terminal choice. Local projects only.
+ */
+export interface OrcaCli {
+  /** Creates the worktree, shows it, and starts the agent with the prompt. Rejects with the CLI's message. */
+  createWorktree(input: {
+    projectId: string
+    name: string
+    baseBranch: string | null
+    agent: string
+    prompt: string | null
+    /** The `orcaCliPath` setting; '' finds the CLI itself. */
+    cliPath: string
+  }): Promise<void>
+}

@@ -20,7 +20,7 @@ import {
   taskTokens,
   type WorktreeSettings
 } from '../../shared/worktree'
-import type { Clock, OrcaWorkspaces, OrcaWorktree, SettingsReader } from '../ports'
+import type { Clock, OrcaCli, OrcaWorkspaces, OrcaWorktree, SettingsReader } from '../ports'
 import type { WorktreeStore } from '../stores/worktree-store'
 
 /** The two TaskService calls this service needs, so tests can pass a small fake. */
@@ -32,6 +32,8 @@ export interface TaskReader {
 export interface WorktreeServiceDeps {
   tasks: TaskReader
   orca: OrcaWorkspaces
+  /** Orca's CLI, for the `launchVia: 'cli'` setting. */
+  cli: OrcaCli
   settings: SettingsReader
   store: WorktreeStore
   /** The OS user name, for `{user}` when the `userName` setting is empty. */
@@ -184,18 +186,34 @@ export class WorktreeService {
     await this.deps.store.setLink(pending)
 
     const agent = request.agent === 'none' ? null : request.agent
-    let workspaceId: string
+    const prompt = agent && request.prompt.trim() ? request.prompt : null
+    // The CLI starts the agent as the person's Chat or terminal setting says; the API only in a terminal.
+    const viaCli = settings.launchVia === 'cli' && agent !== null && (project.hostId ?? 'local') === 'local'
+    let workspaceId: string | null
     let warning: string | null = null
     try {
-      const created = await this.deps.orca.create({
-        projectId: project.id,
-        hostId: project.hostId,
-        name: request.name,
-        baseBranch: request.baseBranch || null,
-        agent,
-        prompt: agent && request.prompt.trim() ? request.prompt : null
-      })
-      workspaceId = created.workspaceId
+      if (viaCli) {
+        await this.deps.cli.createWorktree({
+          projectId: project.id,
+          name: request.name,
+          baseBranch: request.baseBranch || null,
+          agent,
+          prompt,
+          cliPath: settings.orcaCliPath
+        })
+        // The CLI names worktrees by another id; the plugin finds its own id by name below.
+        workspaceId = null
+      } else {
+        const created = await this.deps.orca.create({
+          projectId: project.id,
+          hostId: project.hostId,
+          name: request.name,
+          baseBranch: request.baseBranch || null,
+          agent,
+          prompt
+        })
+        workspaceId = created.workspaceId
+      }
     } catch (error) {
       // Orca answers an error when the agent fails after the worktree exists, or the answer can be lost.
       const found = await this.resolve(pending).catch(() => null)
@@ -205,6 +223,14 @@ export class WorktreeService {
       }
       workspaceId = found.id
       warning = `The worktree was created, but Orca reported: ${messageOf(error)}`
+    }
+    if (workspaceId === null) {
+      const found = await this.resolve(pending).catch(() => null)
+      // The pending link stays: the next linkState finds the worktree by name once Orca lists it.
+      if (!found) {
+        throw new PluginError('orca_failed', 'Orca created the worktree, but the plugin could not find it yet. Press Start in worktree again to link it.')
+      }
+      workspaceId = found.id
     }
 
     const link = { ...pending, workspaceId }

@@ -6,7 +6,7 @@ import type {
 import type { TaskTracker } from '../../tracker/tracker'
 import type { JsonValue } from 'orca'
 import type { OrcaProject } from '../../shared/model'
-import type { OrcaWorkspaces, OrcaWorktree, PanelPoster, SecretStore, SettingsReader } from '../ports'
+import type { OrcaCli, OrcaWorkspaces, OrcaWorktree, PanelPoster, SecretStore, SettingsReader } from '../ports'
 
 export function taskDetail(overrides: Partial<TaskDetail> = {}): TaskDetail {
   return {
@@ -159,4 +159,19 @@ export class FakeWorkspaces implements OrcaWorkspaces {
 export class FakeSettings implements SettingsReader {
   values: Record<string, JsonValue> = {}
   async read() { return this.values }
+}
+
+/** Orca's CLI: records each create and, unless told otherwise, adds the worktree to `workspaces` under a CLI-made id. */
+export class FakeCli implements OrcaCli {
+  creates: Parameters<OrcaCli['createWorktree']>[0][] = []
+  /** 'listed' (default): the worktree appears; 'unlisted': created but not yet listed; an Error: the CLI fails. */
+  outcome: 'listed' | 'unlisted' | Error = 'listed'
+  constructor(private readonly workspaces: FakeWorkspaces) {}
+  async createWorktree(input: Parameters<OrcaCli['createWorktree']>[0]) {
+    this.creates.push(input)
+    if (this.outcome instanceof Error) throw this.outcome
+    if (this.outcome === 'listed') {
+      this.workspaces.worktrees.push({ id: `identity:${input.name}`, name: input.name, projectId: input.projectId, hostId: 'local', branch: input.name })
+    }
+  }
 }
